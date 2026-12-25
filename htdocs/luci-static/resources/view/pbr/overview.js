@@ -125,12 +125,16 @@ return view.extend({
 		);
 		// Unsupported modes are still listed, but disabled and annotated, so
 		// users can see what becomes available by installing the resolver.
-		// This also keeps a stored mode selected when support detection fails
-		// transiently, for instance when dnsmasq is not yet running: without
-		// it in the list, saving would silently rewrite resolver_set to "none".
+		// A stored mode which is unsupported is replaced with the first
+		// supported one; the config only changes when the user saves. If the
+		// platform status could not be retrieved, support is unknown and the
+		// stored mode is kept.
+		var platformKnown = !!statusData.platform;
+		var supportedModes = [];
 		var unsupportedModes = [];
 		resolverModes.forEach(function (mode) {
 			if (mode.supported(reply.platform)) {
+				supportedModes.push(mode.value);
 				o.value(mode.value, mode.label);
 			} else {
 				unsupportedModes.push(mode.value);
@@ -140,8 +144,16 @@ return view.extend({
 				);
 			}
 		});
-		o.renderWidget = function (/* ... */) {
-			var node = form.ListValue.prototype.renderWidget.apply(this, arguments);
+		o.renderWidget = function (section_id, option_index, cfgvalue) {
+			var value = cfgvalue != null ? cfgvalue : this.default;
+			if (platformKnown && unsupportedModes.indexOf(value) >= 0)
+				value = supportedModes[0];
+			var node = form.ListValue.prototype.renderWidget.call(
+				this,
+				section_id,
+				option_index,
+				value
+			);
 			node.querySelectorAll("option").forEach(function (opt) {
 				if (unsupportedModes.indexOf(opt.value) >= 0) opt.disabled = true;
 			});
