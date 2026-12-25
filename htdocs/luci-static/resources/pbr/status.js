@@ -21,7 +21,7 @@ var pkg = {
 		return 38;
 	},
 	get ReadmeCompat() {
-		return "1.2.4";
+		return "1.2.5";
 	},
 	get URL() {
 		return (
