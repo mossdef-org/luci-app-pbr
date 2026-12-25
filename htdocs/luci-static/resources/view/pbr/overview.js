@@ -91,23 +91,30 @@ return view.extend({
 		o.value("1", _("Strictly enforce policies when their gateway is down"));
 		o.default = "1";
 
-		var text = "";
-		if (reply.platform.dnsmasq_nftset_support === null) {
-			text +=
-				_("The %s support is unknown.").format("<i>dnsmasq.nftset</i>") +
-				"<br />";
-		} else if (!reply.platform.dnsmasq_nftset_support) {
-			text +=
-				_("The %s is not supported on this system.").format(
-					"<i>dnsmasq.nftset</i>"
-				) + "<br />";
-		}
-		text += _(
+		var text = _(
 			"Please check the %sREADME%s before changing this option."
 		).format(
 			'<a href="' + pkg.URL + '#use-resolvers-set-support" target="_blank">',
 			"</a>"
 		);
+		// Single source of truth for the resolver set modes: value, dropdown
+		// label, and the platform predicate that enables it.
+		var resolverModes = [
+			{
+				value: "none",
+				label: _("Disabled"),
+				supported: function () {
+					return true;
+				},
+			},
+			{
+				value: "dnsmasq.nftset",
+				label: _("Dnsmasq nft set"),
+				supported: function (p) {
+					return p.dnsmasq_nftset_support;
+				},
+			},
+		];
 
 		o = s.taboption(
 			"tab_basic",
@@ -116,21 +123,33 @@ return view.extend({
 			_("Use resolver set support for domains"),
 			text
 		);
-		o.value("none", _("Disabled"));
-		o.default = "none";
-		if (reply.platform.dnsmasq_nftset_support) {
-			o.value("dnsmasq.nftset", _("Dnsmasq nft set"));
-			o.default = "dnsmasq.nftset";
-		} else if (
-			uci.get(pkg.Name, "config", "resolver_set") === "dnsmasq.nftset"
-		) {
-			// Support detection can fail transiently, for instance when dnsmasq
-			// is not installed or not yet running. Without the stored value in
-			// the choice list the select falls back to its first entry and
-			// saving would silently rewrite resolver_set to "none". The
-			// description above already states that support is missing.
-			o.value("dnsmasq.nftset", _("Dnsmasq nft set"));
-		}
+		// Unsupported modes are still listed, but disabled and annotated, so
+		// users can see what becomes available by installing the resolver.
+		// This also keeps a stored mode selected when support detection fails
+		// transiently, for instance when dnsmasq is not yet running: without
+		// it in the list, saving would silently rewrite resolver_set to "none".
+		var unsupportedModes = [];
+		resolverModes.forEach(function (mode) {
+			if (mode.supported(reply.platform)) {
+				o.value(mode.value, mode.label);
+			} else {
+				unsupportedModes.push(mode.value);
+				o.value(
+					mode.value,
+					_("%s (not supported on this system)").format(mode.label)
+				);
+			}
+		});
+		o.renderWidget = function (/* ... */) {
+			var node = form.ListValue.prototype.renderWidget.apply(this, arguments);
+			node.querySelectorAll("option").forEach(function (opt) {
+				if (unsupportedModes.indexOf(opt.value) >= 0) opt.disabled = true;
+			});
+			return node;
+		};
+		o.default = reply.platform.dnsmasq_nftset_support
+			? "dnsmasq.nftset"
+			: "none";
 		// luci-base 974b5864e05e removes options whose value equals their
 		// default. pbr provisions resolver_set in /etc/config/pbr and in
 		// uci-defaults, so without this the stored dnsmasq.nftset would be
