@@ -4,6 +4,8 @@ name: Build OpenWrt Package
 
 on:
   push:
+    branches:
+      - '1.2.5'
   workflow_dispatch:
 
 jobs:
