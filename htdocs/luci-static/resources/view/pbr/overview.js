@@ -12,6 +12,14 @@
 
 var pkg = pbr.pkg;
 
+// Textareas can return newlines; store addresses as a single space-separated line.
+function writeAddrs(section_id, value) {
+	var addrs = value.trim().replace(/\s+/g, " ");
+	return addrs
+		? uci.set(pkg.Name, section_id, this.option, addrs)
+		: this.remove(section_id);
+}
+
 return view.extend({
 	load: function () {
 		return Promise.all([
@@ -353,9 +361,10 @@ return view.extend({
 		o.rmempty = true;
 		o.default = "";
 
-		o = s.option(form.Value, "dest_addr", _("Remote addresses / domains"));
-		o.datatype =
-			"list(neg(or(cidr,host,ipmask,ipaddr,macaddr,network,string)))";
+		o = s.option(form.TextValue, "dest_addr", _("Remote addresses / domains"));
+		o.rows = 5;
+		o.wrap = true;
+		o.write = writeAddrs;
 		o.rmempty = true;
 		o.default = "";
 
